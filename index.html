@@ -10,7 +10,7 @@
     .card { background: #1e293b; padding: 24px; border-radius: 16px; max-width: 420px; width: 100%;
       text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,0.45); }
     h2 { margin-top: 0; color: #38bdf8; }
-    input { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 10px; border-radius: 10px;
+    input, select { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 10px; border-radius: 10px;
       border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 15px; }
     .btn-group { display: flex; gap: 14px; margin: 18px 0; }
     button { flex: 1; padding: 15px; font-size: 17px; font-weight: bold; border: none; border-radius: 12px;
@@ -21,12 +21,16 @@
     .logout-btn:hover:not(:disabled) { background: #b91c1c; }
     .reg-btn { background: #2563eb; color: #fff; width: 100%; margin-top: 10px; flex: none; padding: 12px; font-size: 15px; }
     .reg-btn:hover:not(:disabled) { background: #1d4ed8; }
+    .verify-btn { background: #2563eb; color: #fff; width: 100%; margin-top: 12px; flex: none; padding: 14px; font-size: 16px; }
+    .cancel-btn { background: #475569; color: #fff; width: 100%; margin-top: 8px; flex: none; padding: 10px; font-size: 14px; }
     button:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
     video { width: 100%; border-radius: 12px; background: #000; display: none; margin-top: 12px;
       border: 2px solid #38bdf8; transform: scaleX(-1); }
     .greeting { font-size: 20px; font-weight: bold; color: #4ade80; margin-top: 14px; display: none; }
     .status { margin-top: 14px; padding: 12px; border-radius: 10px; background: #0f172a;
       font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+    #pickPanel { display: none; margin-top: 8px; padding: 14px; border-radius: 12px; background: #0f172a; border: 1px solid #334155; }
+    #pickTitle { margin: 0; font-weight: bold; color: #38bdf8; }
     details { margin-top: 18px; text-align: left; border-top: 1px solid #334155; padding-top: 12px; }
     summary { cursor: pointer; color: #94a3b8; font-size: 14px; }
   </style>
@@ -34,11 +38,18 @@
 <body>
   <div class="card">
     <h2>Employee Attendance</h2>
-    <p style="color:#94a3b8; font-size:14px;">कॅमेऱ्यासमोर पहा आणि Login किंवा Logout दाबा</p>
+    <p style="color:#94a3b8; font-size:14px;">Login किंवा Logout दाबा, नाव निवडा आणि चेहरा Verify करा</p>
 
     <div class="btn-group">
       <button class="login-btn" id="loginBtn" disabled>Login</button>
       <button class="logout-btn" id="logoutBtn" disabled>Logout</button>
+    </div>
+
+    <div id="pickPanel">
+      <p id="pickTitle"></p>
+      <select id="empSelect"></select>
+      <button class="verify-btn" id="verifyBtn">📷 Face Verify करा</button>
+      <button class="cancel-btn" id="cancelBtn">रद्द करा</button>
     </div>
 
     <video id="video" autoplay muted playsinline></video>
@@ -69,13 +80,22 @@
     const loginBtn = $("loginBtn");
     const logoutBtn = $("logoutBtn");
     const registerBtn = $("registerBtn");
+    const verifyBtn = $("verifyBtn");
+    const cancelBtn = $("cancelBtn");
+    const pickPanel = $("pickPanel");
+    const pickTitle = $("pickTitle");
+    const empSelect = $("empSelect");
 
     let isBusy = false;
+    let pendingAction = null;
+    let cachedEmployees = [];
 
     function setButtons(disabled) {
       loginBtn.disabled = disabled;
       logoutBtn.disabled = disabled;
       registerBtn.disabled = disabled;
+      verifyBtn.disabled = disabled;
+      cancelBtn.disabled = disabled;
     }
 
     function getGreeting(name, action) {
@@ -150,16 +170,6 @@
       }));
     }
 
-    function findBestMatch(descriptor, employees) {
-      let best = null;
-      let bestDist = Infinity;
-      for (const emp of employees) {
-        const d = faceapi.euclideanDistance(descriptor, emp.descriptor);
-        if (d < bestDist) { bestDist = d; best = emp; }
-      }
-      return { emp: best, distance: bestDist };
-    }
-
     async function postToSheet(payload) {
       const opts = {
         method: "POST",
@@ -175,20 +185,55 @@
       }
     }
 
-    async function startAttendance(action) {
+    // ---------- पायरी 1: Login/Logout दाबल्यावर नावांची यादी दाखवा ----------
+    async function openPicker(action) {
       if (isBusy) return;
       isBusy = true;
       setButtons(true);
       greetingBox.style.display = "none";
-      let stream = null;
+      pickPanel.style.display = "none";
 
       try {
-        statusBox.innerHTML = "👥 Employees लोड होत आहेत...";
-        const employees = await fetchEmployees();
-        if (employees.length === 0) {
+        statusBox.innerHTML = "👥 कर्मचाऱ्यांची यादी लोड होत आहे...";
+        cachedEmployees = await fetchEmployees();
+        if (cachedEmployees.length === 0) {
           throw new Error("कोणताही employee register नाही. आधी Register करा.");
         }
 
+        empSelect.innerHTML = "";
+        cachedEmployees.forEach((emp, i) => {
+          const opt = document.createElement("option");
+          opt.value = String(i);
+          opt.textContent = emp.name + " (" + emp.empId + ")";
+          empSelect.appendChild(opt);
+        });
+
+        pendingAction = action;
+        pickTitle.textContent = action === "LOGIN" ? "🟢 Login: तुमचे नाव निवडा" : "🔴 Logout: तुमचे नाव निवडा";
+        pickPanel.style.display = "block";
+        statusBox.innerHTML = "नाव निवडा आणि 'Face Verify करा' दाबा.";
+      } catch (err) {
+        statusBox.innerHTML = "❌ " + err.message;
+      } finally {
+        setButtons(false);
+        isBusy = false;
+      }
+    }
+
+    // ---------- पायरी 2: निवडलेल्या नावाचा चेहरा Verify करून सेव्ह करा ----------
+    async function verifyAndSubmit() {
+      if (isBusy || !pendingAction) return;
+      const emp = cachedEmployees[parseInt(empSelect.value, 10)];
+      if (!emp) { statusBox.innerHTML = "❌ आधी नाव निवडा."; return; }
+
+      const action = pendingAction;
+      isBusy = true;
+      setButtons(true);
+      pickPanel.style.display = "none";
+      greetingBox.style.display = "none";
+      let stream = null;
+
+      try {
         statusBox.innerHTML = "📷 कॅमेरा सुरू... कृपया कॅमेऱ्यासमोर पहा.";
         stream = await startCamera();
 
@@ -198,13 +243,13 @@
 
         if (!descriptor) throw new Error("चेहरा सापडला नाही. प्रकाशात समोर पाहून पुन्हा प्रयत्न करा.");
 
-        const { emp, distance } = findBestMatch(descriptor, employees);
-        if (!emp || distance > MATCH_THRESHOLD) {
-          throw new Error("चेहरा ओळखला गेला नाही (Not matched). Register केलेला नसेल.");
+        const distance = faceapi.euclideanDistance(descriptor, emp.descriptor);
+        if (distance > MATCH_THRESHOLD) {
+          throw new Error("चेहरा जुळला नाही. तुम्ही " + emp.name + " नाही आहात. पुन्हा प्रयत्न करा.");
         }
 
         const confidence = Math.max(0, Math.round((1 - distance) * 100)) + "%";
-        statusBox.innerHTML = `📍 ${emp.name} (${emp.empId}) — Google Sheet मध्ये सेव्ह करत आहे...`;
+        statusBox.innerHTML = `✅ चेहरा जुळला (${confidence}). Google Sheet मध्ये सेव्ह करत आहे...`;
 
         const loc = await getLocation();
         const result = await postToSheet({
@@ -220,6 +265,7 @@
           throw new Error(emp.name + ": " + result.message);
         }
 
+        pendingAction = null;
         greetingBox.innerHTML = getGreeting(emp.name, action);
         greetingBox.style.display = "block";
 
@@ -237,6 +283,13 @@
       }
     }
 
+    function cancelPicker() {
+      pendingAction = null;
+      pickPanel.style.display = "none";
+      statusBox.innerHTML = "✅ तयार! Login किंवा Logout बटण दाबा.";
+    }
+
+    // ---------- नवीन Employee Register ----------
     async function registerEmployee() {
       if (isBusy) return;
       const empId = $("empIdInput").value.trim();
@@ -248,6 +301,7 @@
 
       isBusy = true;
       setButtons(true);
+      pickPanel.style.display = "none";
       greetingBox.style.display = "none";
       let stream = null;
 
@@ -292,8 +346,10 @@
       }
     }
 
-    loginBtn.addEventListener("click", () => startAttendance("LOGIN"));
-    logoutBtn.addEventListener("click", () => startAttendance("LOGOUT"));
+    loginBtn.addEventListener("click", () => openPicker("LOGIN"));
+    logoutBtn.addEventListener("click", () => openPicker("LOGOUT"));
+    verifyBtn.addEventListener("click", verifyAndSubmit);
+    cancelBtn.addEventListener("click", cancelPicker);
     registerBtn.addEventListener("click", registerEmployee);
 
     window.addEventListener("load", loadModels);
