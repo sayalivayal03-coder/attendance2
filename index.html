@@ -10,8 +10,8 @@
     .card { background: #1e293b; padding: 24px; border-radius: 16px; max-width: 420px; width: 100%;
       text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,0.45); }
     h2 { margin-top: 0; color: #38bdf8; }
-    input, select { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 10px; border-radius: 10px;
-      border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 15px; }
+    select { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 10px; border-radius: 10px;
+      border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 16px; }
     .btn-group { display: flex; gap: 14px; margin: 18px 0; }
     button { flex: 1; padding: 15px; font-size: 17px; font-weight: bold; border: none; border-radius: 12px;
       cursor: pointer; transition: 0.2s; }
@@ -19,8 +19,6 @@
     .login-btn:hover:not(:disabled) { background: #15803d; }
     .logout-btn { background: #dc2626; color: #fff; }
     .logout-btn:hover:not(:disabled) { background: #b91c1c; }
-    .reg-btn { background: #2563eb; color: #fff; width: 100%; margin-top: 10px; flex: none; padding: 12px; font-size: 15px; }
-    .reg-btn:hover:not(:disabled) { background: #1d4ed8; }
     .verify-btn { background: #2563eb; color: #fff; width: 100%; margin-top: 12px; flex: none; padding: 14px; font-size: 16px; }
     .cancel-btn { background: #475569; color: #fff; width: 100%; margin-top: 8px; flex: none; padding: 10px; font-size: 14px; }
     button:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
@@ -31,8 +29,6 @@
       font-size: 14px; color: #cbd5e1; line-height: 1.5; }
     #pickPanel { display: none; margin-top: 8px; padding: 14px; border-radius: 12px; background: #0f172a; border: 1px solid #334155; }
     #pickTitle { margin: 0; font-weight: bold; color: #38bdf8; }
-    details { margin-top: 18px; text-align: left; border-top: 1px solid #334155; padding-top: 12px; }
-    summary { cursor: pointer; color: #94a3b8; font-size: 14px; }
   </style>
 </head>
 <body>
@@ -56,22 +52,22 @@
 
     <div class="greeting" id="greetingBox"></div>
     <div class="status" id="statusBox">⏳ Face models लोड होत आहेत...</div>
-
-    <details>
-      <summary>➕ नवीन Employee Register करा (Admin)</summary>
-      <input type="text" id="empIdInput" placeholder="Employee ID (उदा. EMP001)" />
-      <input type="text" id="empNameInput" placeholder="Employee Name" />
-      <button class="reg-btn" id="registerBtn" disabled>Face Register करा</button>
-    </details>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
 
   <script>
+    // ================= सेटिंग्ज =================
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyXXBjruRL5wHgbi2q6VHBhwToP4lzLWBXdRlEWWojkYPh2Nct4onyElr9TdMPTI34I1Q/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/";
-    const ADMIN_PIN = "1234";
-    const MATCH_THRESHOLD = 0.5;
+    const MATCH_THRESHOLD = 0.55;   // कमी = जास्त strict. जुळत नसेल तर 0.6 करा
+
+    // कर्मचाऱ्यांची यादी. photo = GitHub वरच्या फोटोचं नाव (.jpg/.jpeg/.png शिवाय)
+    const EMPLOYEES = [
+      { empId: "EMP001", name: "Sayali Wayal", photo: "sayali" },
+      { empId: "EMP002", name: "Snehal Vange", photo: "snehal" }
+    ];
+    // ============================================
 
     const $ = (id) => document.getElementById(id);
     const statusBox = $("statusBox");
@@ -79,7 +75,6 @@
     const video = $("video");
     const loginBtn = $("loginBtn");
     const logoutBtn = $("logoutBtn");
-    const registerBtn = $("registerBtn");
     const verifyBtn = $("verifyBtn");
     const cancelBtn = $("cancelBtn");
     const pickPanel = $("pickPanel");
@@ -88,12 +83,10 @@
 
     let isBusy = false;
     let pendingAction = null;
-    let cachedEmployees = [];
 
     function setButtons(disabled) {
       loginBtn.disabled = disabled;
       logoutBtn.disabled = disabled;
-      registerBtn.disabled = disabled;
       verifyBtn.disabled = disabled;
       cancelBtn.disabled = disabled;
     }
@@ -117,21 +110,87 @@
       });
     }
 
-    async function loadModels() {
+    // ---------- फोटो लोड करणे ----------
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("not found"));
+        img.src = src + "?v=" + Date.now();
+      });
+    }
+
+    async function loadPhoto(base) {
+      const exts = [".jpg", ".jpeg", ".png", ".JPG", ".JPEG", ".PNG"];
+      for (const ext of exts) {
+        try { return await loadImage(base + ext); } catch (e) { /* पुढचा प्रयत्न */ }
+      }
+      return null;
+    }
+
+    function toCanvas(img, maxSide = 720) {
+      const w0 = img.naturalWidth, h0 = img.naturalHeight;
+      const s = Math.min(1, maxSide / Math.max(w0, h0));
+      const c = document.createElement("canvas");
+      c.width = Math.round(w0 * s);
+      c.height = Math.round(h0 * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    }
+
+    async function descriptorFromPhoto(canvas) {
+      for (const size of [416, 512, 608]) {
+        const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.4 });
+        const r = await faceapi.detectSingleFace(canvas, opts).withFaceLandmarks().withFaceDescriptor();
+        if (r) return r.descriptor;
+      }
+      return null;
+    }
+
+    // ---------- सुरुवातीला models आणि फोटो लोड ----------
+    async function init() {
       try {
         if (typeof faceapi === "undefined") {
           throw new Error("face-api script लोड झाली नाही. Internet तपासा आणि Ctrl+Shift+R करा.");
         }
+        statusBox.innerHTML = "⏳ Face models लोड होत आहेत...";
         await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
         await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
         await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
-        statusBox.innerHTML = "✅ तयार! Login किंवा Logout बटण दाबा.";
+
+        const problems = [];
+        for (const emp of EMPLOYEES) {
+          statusBox.innerHTML = `⏳ ${emp.name} चा फोटो तपासत आहे...`;
+          const img = await loadPhoto(emp.photo);
+          if (!img) { problems.push(`${emp.name}: फोटो '${emp.photo}.jpg' सापडला नाही`); continue; }
+          const d = await descriptorFromPhoto(toCanvas(img));
+          if (!d) { problems.push(`${emp.name}: फोटोत चेहरा सापडला नाही (दुसरा स्पष्ट फोटो वापरा)`); continue; }
+          emp.descriptor = d;
+        }
+
+        empSelect.innerHTML = "";
+        EMPLOYEES.forEach((emp, i) => {
+          const opt = document.createElement("option");
+          opt.value = String(i);
+          opt.textContent = emp.name + (emp.descriptor ? "" : " (फोटो नाही)");
+          opt.disabled = !emp.descriptor;
+          empSelect.appendChild(opt);
+        });
+
+        const readyCount = EMPLOYEES.filter((e) => e.descriptor).length;
+        if (readyCount === 0) {
+          statusBox.innerHTML = "❌ कोणताही फोटो वापरता आला नाही:<br>" + problems.join("<br>");
+          return;
+        }
+        statusBox.innerHTML = "✅ तयार! Login किंवा Logout बटण दाबा." +
+          (problems.length ? "<br>⚠️ " + problems.join("<br>⚠️ ") : "");
         setButtons(false);
       } catch (err) {
-        statusBox.innerHTML = "❌ Models लोड एरर: " + err.message;
+        statusBox.innerHTML = "❌ लोड एरर: " + err.message;
       }
     }
 
+    // ---------- कॅमेरा ----------
     async function startCamera() {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
       video.srcObject = stream;
@@ -160,16 +219,6 @@
       return null;
     }
 
-    async function fetchEmployees() {
-      const res = await fetch(SCRIPT_URL + "?action=employees&t=" + Date.now());
-      const data = await res.json();
-      return (data.employees || []).map((e) => ({
-        empId: e.empId,
-        name: e.name,
-        descriptor: new Float32Array(e.descriptor),
-      }));
-    }
-
     async function postToSheet(payload) {
       const opts = {
         method: "POST",
@@ -185,46 +234,27 @@
       }
     }
 
-    // ---------- पायरी 1: Login/Logout दाबल्यावर नावांची यादी दाखवा ----------
-    async function openPicker(action) {
+    // ---------- पायरी 1: Login/Logout दाबल्यावर नावांची यादी ----------
+    function openPicker(action) {
       if (isBusy) return;
-      isBusy = true;
-      setButtons(true);
       greetingBox.style.display = "none";
-      pickPanel.style.display = "none";
-
-      try {
-        statusBox.innerHTML = "👥 कर्मचाऱ्यांची यादी लोड होत आहे...";
-        cachedEmployees = await fetchEmployees();
-        if (cachedEmployees.length === 0) {
-          throw new Error("कोणताही employee register नाही. आधी Register करा.");
-        }
-
-        empSelect.innerHTML = "";
-        cachedEmployees.forEach((emp, i) => {
-          const opt = document.createElement("option");
-          opt.value = String(i);
-          opt.textContent = emp.name + " (" + emp.empId + ")";
-          empSelect.appendChild(opt);
-        });
-
-        pendingAction = action;
-        pickTitle.textContent = action === "LOGIN" ? "🟢 Login: तुमचे नाव निवडा" : "🔴 Logout: तुमचे नाव निवडा";
-        pickPanel.style.display = "block";
-        statusBox.innerHTML = "नाव निवडा आणि 'Face Verify करा' दाबा.";
-      } catch (err) {
-        statusBox.innerHTML = "❌ " + err.message;
-      } finally {
-        setButtons(false);
-        isBusy = false;
-      }
+      pendingAction = action;
+      pickTitle.textContent = action === "LOGIN" ? "🟢 Login: तुमचे नाव निवडा" : "🔴 Logout: तुमचे नाव निवडा";
+      pickPanel.style.display = "block";
+      statusBox.innerHTML = "नाव निवडा आणि 'Face Verify करा' दाबा.";
     }
 
-    // ---------- पायरी 2: निवडलेल्या नावाचा चेहरा Verify करून सेव्ह करा ----------
+    function cancelPicker() {
+      pendingAction = null;
+      pickPanel.style.display = "none";
+      statusBox.innerHTML = "✅ तयार! Login किंवा Logout बटण दाबा.";
+    }
+
+    // ---------- पायरी 2: चेहरा Verify करून सेव्ह करा ----------
     async function verifyAndSubmit() {
       if (isBusy || !pendingAction) return;
-      const emp = cachedEmployees[parseInt(empSelect.value, 10)];
-      if (!emp) { statusBox.innerHTML = "❌ आधी नाव निवडा."; return; }
+      const emp = EMPLOYEES[parseInt(empSelect.value, 10)];
+      if (!emp || !emp.descriptor) { statusBox.innerHTML = "❌ आधी नाव निवडा."; return; }
 
       const action = pendingAction;
       isBusy = true;
@@ -283,76 +313,12 @@
       }
     }
 
-    function cancelPicker() {
-      pendingAction = null;
-      pickPanel.style.display = "none";
-      statusBox.innerHTML = "✅ तयार! Login किंवा Logout बटण दाबा.";
-    }
-
-    // ---------- नवीन Employee Register ----------
-    async function registerEmployee() {
-      if (isBusy) return;
-      const empId = $("empIdInput").value.trim();
-      const empName = $("empNameInput").value.trim();
-      if (!empId || !empName) { statusBox.innerHTML = "❌ Employee ID आणि Name दोन्ही टाका."; return; }
-
-      const pin = prompt("Admin PIN टाका:");
-      if (pin !== ADMIN_PIN) { statusBox.innerHTML = "❌ चुकीचा PIN."; return; }
-
-      isBusy = true;
-      setButtons(true);
-      pickPanel.style.display = "none";
-      greetingBox.style.display = "none";
-      let stream = null;
-
-      try {
-        statusBox.innerHTML = "📷 कॅमेरा सुरू... कृपया कॅमेऱ्यासमोर पहा.";
-        stream = await startCamera();
-
-        const samples = [];
-        for (let i = 1; i <= 3; i++) {
-          statusBox.innerHTML = `📸 Face capture ${i}/3... स्थिर रहा.`;
-          const d = await detectFace();
-          if (!d) throw new Error("चेहरा सापडला नाही. पुन्हा प्रयत्न करा.");
-          samples.push(d);
-          await new Promise((r) => setTimeout(r, 600));
-        }
-        stopCamera(stream);
-        stream = null;
-
-        const avg = new Array(128).fill(0);
-        for (const s of samples) for (let i = 0; i < 128; i++) avg[i] += s[i] / samples.length;
-
-        statusBox.innerHTML = "💾 Google Sheet मध्ये सेव्ह करत आहे...";
-        await postToSheet({
-          action: "REGISTER",
-          empId: empId,
-          empName: empName,
-          descriptor: avg,
-        });
-
-        await new Promise((r) => setTimeout(r, 2500));
-        const list = await fetchEmployees();
-        const ok = list.some((e) => e.empId === empId);
-        statusBox.innerHTML = ok
-          ? `✅ ${empName} (${empId}) यशस्वी Register झाला!`
-          : "⚠️ Sheet मध्ये दिसत नाही. Apps Script चे 'New version' deploy केले आहे का तपासा.";
-      } catch (err) {
-        stopCamera(stream);
-        statusBox.innerHTML = "❌ " + err.message;
-      } finally {
-        setButtons(false);
-        isBusy = false;
-      }
-    }
-
     loginBtn.addEventListener("click", () => openPicker("LOGIN"));
     logoutBtn.addEventListener("click", () => openPicker("LOGOUT"));
     verifyBtn.addEventListener("click", verifyAndSubmit);
     cancelBtn.addEventListener("click", cancelPicker);
-    registerBtn.addEventListener("click", registerEmployee);
 
-    window.addEventListener("load", loadModels);
+    window.addEventListener("load", init);
   </script>
 </body>
 </html>
