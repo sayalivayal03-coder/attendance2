@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Face Attendance</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; color: #f8fafc;
+      display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 16px; }
+    .card { background: #1e293b; padding: 24px; border-radius: 16px; max-width: 420px; width: 100%;
+      text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,0.45); }
+    h2 { margin-top: 0; color: #38bdf8; }
+    input { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 10px; border-radius: 10px;
+      border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 15px; }
+    .btn-group { display: flex; gap: 14px; margin: 18px 0; }
+    button { flex: 1; padding: 15px; font-size: 17px; font-weight: bold; border: none; border-radius: 12px;
+      cursor: pointer; transition: 0.2s; }
+    .login-btn { background: #16a34a; color: #fff; }
+    .login-btn:hover:not(:disabled) { background: #15803d; }
+    .logout-btn { background: #dc2626; color: #fff; }
+    .logout-btn:hover:not(:disabled) { background: #b91c1c; }
+    .reg-btn { background: #2563eb; color: #fff; width: 100%; margin-top: 10px; flex: none; padding: 12px; font-size: 15px; }
+    .reg-btn:hover:not(:disabled) { background: #1d4ed8; }
+    button:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
+    video { width: 100%; border-radius: 12px; background: #000; display: none; margin-top: 12px;
+      border: 2px solid #38bdf8; transform: scaleX(-1); }
+    .greeting { font-size: 20px; font-weight: bold; color: #4ade80; margin-top: 14px; display: none; }
+    .status { margin-top: 14px; padding: 12px; border-radius: 10px; background: #0f172a;
+      font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+    details { margin-top: 18px; text-align: left; border-top: 1px solid #334155; padding-top: 12px; }
+    summary { cursor: pointer; color: #94a3b8; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Employee Attendance</h2>
+    <p style="color:#94a3b8; font-size:14px;">कॅमेऱ्यासमोर पहा आणि Login किंवा Logout दाबा</p>
+
+    <div class="btn-group">
+      <button class="login-btn" id="loginBtn" disabled>Login</button>
+      <button class="logout-btn" id="logoutBtn" disabled>Logout</button>
+    </div>
+
+    <video id="video" autoplay muted playsinline></video>
+
+    <div class="greeting" id="greetingBox"></div>
+    <div class="status" id="statusBox">⏳ Face models लोड होत आहेत...</div>
+
+    <details>
+      <summary>➕ नवीन Employee Register करा (Admin)</summary>
+      <input type="text" id="empIdInput" placeholder="Employee ID (उदा. EMP001)" />
+      <input type="text" id="empNameInput" placeholder="Employee Name" />
+      <button class="reg-btn" id="registerBtn" disabled>Face Register करा</button>
+    </details>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyXXBjruRL5wHgbi2q6VHBhwToP4lzLWBXdRlEWWojkYPh2Nct4onyElr9TdMPTI34I1Q/exec";
+    const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/";
+    const ADMIN_PIN = "1234";
+    const MATCH_THRESHOLD = 0.5;
+
+    const $ = (id) => document.getElementById(id);
+    const statusBox = $("statusBox");
+    const greetingBox = $("greetingBox");
+    const video = $("video");
+    const loginBtn = $("loginBtn");
+    const logoutBtn = $("logoutBtn");
+    const registerBtn = $("registerBtn");
+
+    let isBusy = false;
+
+    function setButtons(disabled) {
+      loginBtn.disabled = disabled;
+      logoutBtn.disabled = disabled;
+      registerBtn.disabled = disabled;
+    }
+
+    function getGreeting(name, action) {
+      const hr = new Date().getHours();
+      if (action === "LOGOUT") return `👋 Goodbye, ${name}! Logout यशस्वी.`;
+      if (hr < 12) return `☀️ Good Morning, ${name}!`;
+      if (hr < 17) return `🌤️ Good Afternoon, ${name}!`;
+      return `🌙 Good Evening, ${name}!`;
+    }
+
+    function getLocation() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve({ latitude: null, longitude: null });
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+          () => resolve({ latitude: null, longitude: null }),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+    }
+
+    async function loadModels() {
+      try {
+        if (typeof faceapi === "undefined") {
+          throw new Error("face-api script लोड झाली नाही. Internet तपासा आणि Ctrl+Shift+R करा.");
+        }
+        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+        await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+        statusBox.innerHTML = "✅ तयार! Login किंवा Logout बटण दाबा.";
+        setButtons(false);
+      } catch (err) {
+        statusBox.innerHTML = "❌ Models लोड एरर: " + err.message;
+      }
+    }
+
+    async function startCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      video.srcObject = stream;
+      video.style.display = "block";
+      await new Promise((resolve) => {
+        if (video.readyState >= 2) return resolve();
+        video.onloadeddata = () => resolve();
+      });
+      await video.play();
+      return stream;
+    }
+
+    function stopCamera(stream) {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      video.style.display = "none";
+    }
+
+    async function detectFace(maxMs = 8000) {
+      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+      const start = Date.now();
+      while (Date.now() - start < maxMs) {
+        const result = await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor();
+        if (result) return result.descriptor;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return null;
+    }
+
+    async function fetchEmployees() {
+      const res = await fetch(SCRIPT_URL + "?action=employees&t=" + Date.now());
+      const data = await res.json();
+      return (data.employees || []).map((e) => ({
+        empId: e.empId,
+        name: e.name,
+        descriptor: new Float32Array(e.descriptor),
+      }));
+    }
+
+    function findBestMatch(descriptor, employees) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const emp of employees) {
+        const d = faceapi.euclideanDistance(descriptor, emp.descriptor);
+        if (d < bestDist) { bestDist = d; best = emp; }
+      }
+      return { emp: best, distance: bestDist };
+    }
+
+    async function postToSheet(payload) {
+      const opts = {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+      };
+      try {
+        const res = await fetch(SCRIPT_URL, opts);
+        return await res.json();
+      } catch (e) {
+        await fetch(SCRIPT_URL, { ...opts, mode: "no-cors" });
+        return { status: "unknown" };
+      }
+    }
+
+    async function startAttendance(action) {
+      if (isBusy) return;
+      isBusy = true;
+      setButtons(true);
+      greetingBox.style.display = "none";
+      let stream = null;
+
+      try {
+        statusBox.innerHTML = "👥 Employees लोड होत आहेत...";
+        const employees = await fetchEmployees();
+        if (employees.length === 0) {
+          throw new Error("कोणताही employee register नाही. आधी Register करा.");
+        }
+
+        statusBox.innerHTML = "📷 कॅमेरा सुरू... कृपया कॅमेऱ्यासमोर पहा.";
+        stream = await startCamera();
+
+        const descriptor = await detectFace();
+        stopCamera(stream);
+        stream = null;
+
+        if (!descriptor) throw new Error("चेहरा सापडला नाही. प्रकाशात समोर पाहून पुन्हा प्रयत्न करा.");
+
+        const { emp, distance } = findBestMatch(descriptor, employees);
+        if (!emp || distance > MATCH_THRESHOLD) {
+          throw new Error("चेहरा ओळखला गेला नाही (Not matched). Register केलेला नसेल.");
+        }
+
+        const confidence = Math.max(0, Math.round((1 - distance) * 100)) + "%";
+        statusBox.innerHTML = `📍 ${emp.name} (${emp.empId}) — Google Sheet मध्ये सेव्ह करत आहे...`;
+
+        const loc = await getLocation();
+        const result = await postToSheet({
+          action: action,
+          empId: emp.empId,
+          empName: emp.name,
+          confidence: confidence,
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+        });
+
+        if (result && result.status === "error") {
+          throw new Error(emp.name + ": " + result.message);
+        }
+
+        greetingBox.innerHTML = getGreeting(emp.name, action);
+        greetingBox.style.display = "block";
+
+        const timeTxt = result && result.time ? `<br>वेळ: ${result.time}` : "";
+        const totalTxt = result && result.total ? `<br>एकूण वेळ: ${result.total}` : "";
+        statusBox.innerHTML = `🎉 ${action} पूर्ण! Match: ${confidence}${timeTxt}${totalTxt}<br>Location: ${
+          loc.latitude ? loc.latitude.toFixed(5) + ", " + loc.longitude.toFixed(5) : "Location Blocked/Unavailable"
+        }`;
+      } catch (err) {
+        stopCamera(stream);
+        statusBox.innerHTML = "❌ " + err.message;
+      } finally {
+        setButtons(false);
+        isBusy = false;
+      }
+    }
+
+    async function registerEmployee() {
+      if (isBusy) return;
+      const empId = $("empIdInput").value.trim();
+      const empName = $("empNameInput").value.trim();
+      if (!empId || !empName) { statusBox.innerHTML = "❌ Employee ID आणि Name दोन्ही टाका."; return; }
+
+      const pin = prompt("Admin PIN टाका:");
+      if (pin !== ADMIN_PIN) { statusBox.innerHTML = "❌ चुकीचा PIN."; return; }
+
+      isBusy = true;
+      setButtons(true);
+      greetingBox.style.display = "none";
+      let stream = null;
+
+      try {
+        statusBox.innerHTML = "📷 कॅमेरा सुरू... कृपया कॅमेऱ्यासमोर पहा.";
+        stream = await startCamera();
+
+        const samples = [];
+        for (let i = 1; i <= 3; i++) {
+          statusBox.innerHTML = `📸 Face capture ${i}/3... स्थिर रहा.`;
+          const d = await detectFace();
+          if (!d) throw new Error("चेहरा सापडला नाही. पुन्हा प्रयत्न करा.");
+          samples.push(d);
+          await new Promise((r) => setTimeout(r, 600));
+        }
+        stopCamera(stream);
+        stream = null;
+
+        const avg = new Array(128).fill(0);
+        for (const s of samples) for (let i = 0; i < 128; i++) avg[i] += s[i] / samples.length;
+
+        statusBox.innerHTML = "💾 Google Sheet मध्ये सेव्ह करत आहे...";
+        await postToSheet({
+          action: "REGISTER",
+          empId: empId,
+          empName: empName,
+          descriptor: avg,
+        });
+
+        await new Promise((r) => setTimeout(r, 2500));
+        const list = await fetchEmployees();
+        const ok = list.some((e) => e.empId === empId);
+        statusBox.innerHTML = ok
+          ? `✅ ${empName} (${empId}) यशस्वी Register झाला!`
+          : "⚠️ Sheet मध्ये दिसत नाही. Apps Script चे 'New version' deploy केले आहे का तपासा.";
+      } catch (err) {
+        stopCamera(stream);
+        statusBox.innerHTML = "❌ " + err.message;
+      } finally {
+        setButtons(false);
+        isBusy = false;
+      }
+    }
+
+    loginBtn.addEventListener("click", () => startAttendance("LOGIN"));
+    logoutBtn.addEventListener("click", () => startAttendance("LOGOUT"));
+    registerBtn.addEventListener("click", registerEmployee);
+
+    window.addEventListener("load", loadModels);
+  </script>
+</body>
+</html>
