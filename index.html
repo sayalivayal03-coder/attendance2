@@ -60,12 +60,20 @@
     // ================= सेटिंग्ज =================
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyXXBjruRL5wHgbi2q6VHBhwToP4lzLWBXdRlEWWojkYPh2Nct4onyElr9TdMPTI34I1Q/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/";
-    const MATCH_THRESHOLD = 0.55;   // कमी = जास्त strict. जुळत नसेल तर 0.6 करा
+    const MATCH_THRESHOLD = 0.55;   // कमी = जास्त strict. खऱ्या व्यक्तीला जुळत नसेल तर 0.6 करा
 
-    // कर्मचाऱ्यांची यादी. photo = GitHub वरच्या फोटोचं नाव (.jpg/.jpeg/.png शिवाय)
+    // कर्मचाऱ्यांची यादी. photos = GitHub वरच्या फोटोंची नावं (.png शिवाय)
     const EMPLOYEES = [
-      { empId: "EMP001", name: "Sayali Wayal", photo: "sayali" },
-      { empId: "EMP002", name: "Snehal Vange", photo: "snehal" }
+      {
+        empId: "EMP001",
+        name: "Sayali Wayal",
+        photos: ["Sayali Wayal_1791518794226", "Sayali Wayal_1791432419134"]
+      },
+      {
+        empId: "EMP002",
+        name: "Snehal Vanage",
+        photos: ["Snehal Vanage_1792642387806", "Snehal Vanage_1791258716432"]
+      }
     ];
     // ============================================
 
@@ -116,12 +124,12 @@
         const img = new Image();
         img.onload = () => resolve(img);
         img.onerror = () => reject(new Error("not found"));
-        img.src = src + "?v=" + Date.now();
+        img.src = encodeURI(src);
       });
     }
 
     async function loadPhoto(base) {
-      const exts = [".jpg", ".jpeg", ".png", ".JPG", ".JPEG", ".PNG"];
+      const exts = [".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG"];
       for (const ext of exts) {
         try { return await loadImage(base + ext); } catch (e) { /* पुढचा प्रयत्न */ }
       }
@@ -161,23 +169,27 @@
         const problems = [];
         for (const emp of EMPLOYEES) {
           statusBox.innerHTML = `⏳ ${emp.name} चा फोटो तपासत आहे...`;
-          const img = await loadPhoto(emp.photo);
-          if (!img) { problems.push(`${emp.name}: फोटो '${emp.photo}.jpg' सापडला नाही`); continue; }
-          const d = await descriptorFromPhoto(toCanvas(img));
-          if (!d) { problems.push(`${emp.name}: फोटोत चेहरा सापडला नाही (दुसरा स्पष्ट फोटो वापरा)`); continue; }
-          emp.descriptor = d;
+          emp.descriptors = [];
+          for (const base of emp.photos) {
+            const img = await loadPhoto(base);
+            if (!img) { problems.push(`${emp.name}: फोटो '${base}' सापडला नाही`); continue; }
+            const d = await descriptorFromPhoto(toCanvas(img));
+            if (!d) { problems.push(`${emp.name}: '${base}' मध्ये चेहरा सापडला नाही`); continue; }
+            emp.descriptors.push(d);
+          }
         }
 
         empSelect.innerHTML = "";
         EMPLOYEES.forEach((emp, i) => {
+          const ok = emp.descriptors.length > 0;
           const opt = document.createElement("option");
           opt.value = String(i);
-          opt.textContent = emp.name + (emp.descriptor ? "" : " (फोटो नाही)");
-          opt.disabled = !emp.descriptor;
+          opt.textContent = emp.name + (ok ? "" : " (फोटो नाही)");
+          opt.disabled = !ok;
           empSelect.appendChild(opt);
         });
 
-        const readyCount = EMPLOYEES.filter((e) => e.descriptor).length;
+        const readyCount = EMPLOYEES.filter((e) => e.descriptors.length > 0).length;
         if (readyCount === 0) {
           statusBox.innerHTML = "❌ कोणताही फोटो वापरता आला नाही:<br>" + problems.join("<br>");
           return;
@@ -254,7 +266,10 @@
     async function verifyAndSubmit() {
       if (isBusy || !pendingAction) return;
       const emp = EMPLOYEES[parseInt(empSelect.value, 10)];
-      if (!emp || !emp.descriptor) { statusBox.innerHTML = "❌ आधी नाव निवडा."; return; }
+      if (!emp || !emp.descriptors || emp.descriptors.length === 0) {
+        statusBox.innerHTML = "❌ आधी नाव निवडा.";
+        return;
+      }
 
       const action = pendingAction;
       isBusy = true;
@@ -273,7 +288,11 @@
 
         if (!descriptor) throw new Error("चेहरा सापडला नाही. प्रकाशात समोर पाहून पुन्हा प्रयत्न करा.");
 
-        const distance = faceapi.euclideanDistance(descriptor, emp.descriptor);
+        // सगळ्या फोटोंपैकी सर्वात जवळचा फोटो
+        let distance = Infinity;
+        for (const d of emp.descriptors) {
+          distance = Math.min(distance, faceapi.euclideanDistance(descriptor, d));
+        }
         if (distance > MATCH_THRESHOLD) {
           throw new Error("चेहरा जुळला नाही. तुम्ही " + emp.name + " नाही आहात. पुन्हा प्रयत्न करा.");
         }
