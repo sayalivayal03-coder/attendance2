@@ -3,206 +3,176 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <base target="_top">
-  <title>Employee Attendance System</title>
+  <title>Smart Face Attendance - SOC</title>
   <style>
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      text-align: center;
-      margin: 20px;
-      background: linear-gradient(135deg, #f0f4ff, #e6ecff);
-      color: #333;
-      min-height: 100vh;
-    }
-    .logo {
-      width: 260px;
-      height: auto;
-      margin-top: 10px;
-      margin-bottom: 5px;
-    }
-    h2 {
-      color: #2c3e50;
-      margin-bottom: 10px;
-    }
-    h4 {
-      color: #34495e;
-      margin-top: 18px;
-      margin-bottom: 8px;
-    }
-    label {
-      font-weight: bold;
-      color: #555;
-      display: block;
-      margin-bottom: 5px;
-    }
-    select {
-      padding: 12px;
-      margin: 8px auto;
-      width: 90%;
-      max-width: 300px;
-      border: 1px solid #ccc;
-      border-radius: 8px;
-      font-size: 16px;
-      background: #ffffff;
-      box-shadow: 0px 2px 4px rgba(0,0,0,0.1);
-      transition: 0.3s;
-    }
-    select:focus {
-      border-color: #4a90e2;
-      box-shadow: 0px 4px 8px rgba(74,144,226,0.3);
-      outline: none;
-    }
-    video, canvas {
-      width: 100%;
-      max-width: 320px;
-      border: 3px solid #ddd;
-      border-radius: 12px;
-      margin: 12px auto;
-      display: block;
-      background: #000;
-      box-shadow: 0px 4px 8px rgba(0,0,0,0.15);
-      transform: scaleX(-1);
-    }
-    canvas {
-      display: none;
-    }
-    .btn-row {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #0b1d48, #002060);
+      color: #f8fafc;
       display: flex;
       justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .card {
+      background: #07193d;
+      padding: 26px 24px;
+      border-radius: 16px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    h2 {
+      margin-top: 0;
+      margin-bottom: 16px;
+      color: #22d3ee;
+      font-size: 28px;
+      font-weight: 700;
+    }
+    label {
+      display: block;
+      font-size: 16px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 10px;
+    }
+    select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0b182e;
+      color: #f8fafc;
+      font-size: 16px;
+      margin-bottom: 18px;
+      outline: none;
+    }
+    select:focus {
+      border-color: #22d3ee;
+    }
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
       gap: 14px;
-      margin: 18px auto;
-      max-width: 620px;
-      flex-wrap: wrap;
     }
     button {
-      padding: 12px 20px;
-      width: 90%;
-      max-width: 280px;
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 17px;
+      font-weight: 700;
       border: none;
-      border-radius: 8px;
-      font-size: 16px;
-      font-weight: bold;
-      color: white;
+      border-radius: 10px;
       cursor: pointer;
-      box-shadow: 0px 2px 4px rgba(0,0,0,0.15);
-      transition: 0.3s;
+      color: #ffffff;
+      transition: 0.2s;
     }
-    #clockInBtn {
-      background: #0084ff;
+    .login-btn {
+      background: #16a34a;
     }
-    #clockInBtn:hover:not(:disabled) {
-      background: #006fd6;
+    .login-btn:hover:not(:disabled) {
+      background: #15803d;
     }
-    #clockOutBtn {
-      background: #f43f26;
+    .logout-btn {
+      background: #dc2626;
     }
-    #clockOutBtn:hover:not(:disabled) {
-      background: #d93018;
+    .logout-btn:hover:not(:disabled) {
+      background: #b91c1c;
     }
     button:disabled {
-      background: #95a5a6;
+      background: #475569;
       cursor: not-allowed;
-      opacity: 0.7;
+      opacity: 0.65;
     }
-    button:active {
-      transform: scale(0.97);
+    video, canvas, img.preview {
+      width: 100%;
+      border-radius: 12px;
+      background: #000;
+      display: none;
+      margin-top: 14px;
+      border: 2px solid #22d3ee;
     }
-    .greeting {
-      font-weight: bold;
-      font-size: 18px;
-      color: #15803d;
-      margin-top: 10px;
-    }
-    #msg, #clockinDate, #clockoutDate {
-      font-weight: bold;
-      margin-top: 10px;
+    .status-row {
+      margin-top: 16px;
       font-size: 15px;
-      color: #2c3e50;
+      font-weight: 600;
+      color: #f1f5f9;
       line-height: 1.5;
+      word-break: break-word;
     }
-    @media (max-width: 600px) {
-      select, button { font-size: 14px; padding: 10px; }
-      video, canvas { max-width: 260px; }
-      .logo { width: 210px; }
+    .check-badge {
+      color: #22c55e;
+      font-weight: 700;
+      margin-right: 4px;
     }
   </style>
 </head>
 <body>
+  <div class="card">
+    <h2>Employee Attendance</h2>
 
-  <!-- इथे तुझा पूर्ण Base64 लोगो कोड पेस्ट कर किंवा GitHub वर logo.png अपलोड करून src="./logo.png" ठेव -->
-  <img class="logo" src="LOGO_BASE64_HERE" alt="Shree Om Construction Logo" />
+    <label for="employeeSelect">Select Employee:</label>
+    <select id="employeeSelect"></select>
 
-  <h2>Employee Attendance</h2>
+    <div class="btn-stack">
+      <button class="login-btn" id="loginBtn" onclick="markAttendance('LOGIN')">Clock In (Login)</button>
+      <button class="logout-btn" id="logoutBtn" onclick="markAttendance('LOGOUT')">Clock Out (Logout)</button>
+    </div>
 
-  <label for="empSelect">Select User:</label>
-  <select id="empSelect">
-    <option value="">-- Select Username --</option>
-  </select>
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+    <img id="photoPreview" class="preview" alt="Captured Photo" />
 
-  <h4>Camera Verification</h4>
-  <video id="video" autoplay muted playsinline></video>
-  <canvas id="canvas"></canvas>
-
-  <div class="btn-row">
-    <button id="clockInBtn" disabled>Clock In</button>
-    <button id="clockOutBtn" disabled>Clock Out</button>
+    <div class="status-row" id="statusBox">
+      <span class="check-badge">✔</span> तयार! नाव निवडून Clock In किंवा Clock Out दाबा.
+    </div>
   </div>
 
-  <div class="greeting" id="greetingBox"></div>
-  <div id="msg">⏳ Face models लोड होत आहेत...</div>
-  <div id="clockinDate"></div>
-  <div id="clockoutDate"></div>
-
-  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
-
   <script>
-    // ================= सेटिंग्ज =================
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzvCx3i4MtWmSBI078ETwFZQ-MaeKfOACRtjjhcSAJ9BCpz9Y4o2lnHXqzsYrB9SoM/exec";
-    const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/";
-    const MATCH_THRESHOLD = 0.55;
 
-    // कर्मचाऱ्यांची यादी. photos = GitHub वरच्या फोटोंची नावं (.png / .jpg / .jpeg शिवाय)
+    // सध्या १८ कर्मचाऱ्यांची रचना (उरलेल्या कर्मचाऱ्यांची खरी नावे इथे लिही)
     const EMPLOYEES = [
-      {
-        empId: "EMP001",
-        name: "Sayali Wayal",
-        photos: ["Sayali Wayal_1791518794226", "Sayali Wayal_1791432419134"]
-      },
-      {
-        empId: "EMP002",
-        name: "Snehal Vanage",
-        photos: ["Snehal Vanage_1792642387806", "Snehal Vanage_1791258716432"]
-      }
+      { empId: "EMP001", empName: "Bhagyashri Velhal" },
+      { empId: "EMP002", empName: "Bhumika Surve" },
+      { empId: "EMP003", empName: "Pranav Adagale" },
+      { empId: "EMP004", empName: "Purushottam Musmade" },
+      { empId: "EMP005", empName: "Sayali Wayal" },
+      { empId: "EMP006", empName: "Sayyed Faiyaz" },
+      { empId: "EMP007", empName: "Shahidafridi Pinitod" },
+      { empId: "EMP008", empName: "Snehal Vanage" },
+      { empId: "EMP009", empName: "Toufik Sayyad" },
+      { empId: "EMP010", empName: "Vikas Hiranwale" },
+      { empId: "EMP011", empName: "Employee 11" },
+      { empId: "EMP012", empName: "Employee 12" },
+      { empId: "EMP013", empName: "Employee 13" },
+      { empId: "EMP014", empName: "Employee 14" },
+      { empId: "EMP015", empName: "Employee 15" },
+      { empId: "EMP016", empName: "Employee 16" },
+      { empId: "EMP017", empName: "Employee 17" },
+      { empId: "EMP018", empName: "Employee 18" }
     ];
-    // ============================================
 
-    const $ = (id) => document.getElementById(id);
-    const empSelect = $("empSelect");
-    const video = $("video");
-    const canvas = $("canvas");
-    const greetingBox = $("greetingBox");
-    const msgBox = $("msg");
-    const clockinDateBox = $("clockinDate");
-    const clockoutDateBox = $("clockoutDate");
-    const clockInBtn = $("clockInBtn");
-    const clockOutBtn = $("clockOutBtn");
+    const employeeSelect = document.getElementById("employeeSelect");
+    const statusBox = document.getElementById("statusBox");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const photoPreview = document.getElementById("photoPreview");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
 
     let isBusy = false;
-    let cameraStream = null;
 
-    function setButtons(disabled) {
-      clockInBtn.disabled = disabled;
-      clockOutBtn.disabled = disabled;
-      empSelect.disabled = disabled;
-    }
-
-    function getGreeting(name, action) {
-      const hr = new Date().getHours();
-      if (action === "LOGOUT") return `👋 Goodbye, ${name}! Clock Out यशस्वी.`;
-      if (hr < 12) return `☀️ Good Morning, ${name}!`;
-      if (hr < 17) return `🌤️ Good Afternoon, ${name}!`;
-      return `🌙 Good Evening, ${name}!`;
-    }
+    EMPLOYEES.forEach((emp, index) => {
+      const opt = document.createElement("option");
+      opt.value = index;
+      opt.textContent = `${emp.empId} - ${emp.empName}`;
+      employeeSelect.appendChild(opt);
+    });
 
     function getLocation() {
       return new Promise((resolve) => {
@@ -215,215 +185,67 @@
       });
     }
 
-    function loadImage(src) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("not found"));
-        img.src = encodeURI(src);
-      });
-    }
-
-    async function loadPhoto(base) {
-      const exts = [".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG"];
-      for (const ext of exts) {
-        try { return await loadImage(base + ext); } catch (e) { /* पुढचा प्रयत्न */ }
-      }
-      return null;
-    }
-
-    function toCanvas(img, maxSide = 720) {
-      const w0 = img.naturalWidth, h0 = img.naturalHeight;
-      const s = Math.min(1, maxSide / Math.max(w0, h0));
-      const c = document.createElement("canvas");
-      c.width = Math.round(w0 * s);
-      c.height = Math.round(h0 * s);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      return c;
-    }
-
-    async function descriptorFromPhoto(c) {
-      for (const size of [416, 512, 608]) {
-        const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: 0.4 });
-        const r = await faceapi.detectSingleFace(c, opts).withFaceLandmarks().withFaceDescriptor();
-        if (r) return r.descriptor;
-      }
-      return null;
-    }
-
-    async function startCamera() {
-      if (cameraStream) return;
-      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      video.srcObject = cameraStream;
-      await new Promise((resolve) => {
-        if (video.readyState >= 2) return resolve();
-        video.onloadeddata = () => resolve();
-      });
-      await video.play();
-    }
-
-    async function init() {
-      try {
-        if (typeof faceapi === "undefined") {
-          throw new Error("face-api script लोड झाली नाही. Ctrl+Shift+R करून पुन्हा तपासा.");
-        }
-        msgBox.innerHTML = "⏳ Face models लोड होत आहेत...";
-        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-        await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
-
-        const problems = [];
-        for (const emp of EMPLOYEES) {
-          msgBox.innerHTML = `⏳ ${emp.name} चा फोटो तपासत आहे...`;
-          emp.descriptors = [];
-          for (const base of emp.photos) {
-            const img = await loadPhoto(base);
-            if (!img) { problems.push(`${emp.name}: फोटो '${base}' सापडला नाही`); continue; }
-            const d = await descriptorFromPhoto(toCanvas(img));
-            if (!d) { problems.push(`${emp.name}: '${base}' मध्ये चेहरा सापडला नाही`); continue; }
-            emp.descriptors.push(d);
-          }
-        }
-
-        empSelect.innerHTML = '<option value="">-- Select Username --</option>';
-        EMPLOYEES.forEach((emp, i) => {
-          const ok = emp.descriptors.length > 0;
-          const opt = document.createElement("option");
-          opt.value = String(i);
-          opt.textContent = emp.name + (ok ? "" : " (फोटो नाही)");
-          opt.disabled = !ok;
-          empSelect.appendChild(opt);
-        });
-
-        try {
-          await startCamera();
-        } catch (camErr) {
-          problems.push("कॅमेरा परवानगी: " + camErr.message);
-        }
-
-        const readyCount = EMPLOYEES.filter((e) => e.descriptors.length > 0).length;
-        if (readyCount === 0) {
-          msgBox.innerHTML = "❌ कोणताही फोटो वापरता आला नाही:<br>" + problems.join("<br>");
-          return;
-        }
-
-        msgBox.innerHTML = "✅ तयार! नाव निवडून Clock In किंवा Clock Out दाबा." +
-          (problems.length ? "<br>⚠️ " + problems.join("<br>⚠️ ") : "");
-        setButtons(false);
-      } catch (err) {
-        msgBox.innerHTML = "❌ लोड एरर: " + err.message;
-      }
-    }
-
-    async function detectFace(maxMs = 8000) {
-      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
-      const start = Date.now();
-      while (Date.now() - start < maxMs) {
-        const result = await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor();
-        if (result) return result.descriptor;
-        await new Promise((r) => setTimeout(r, 300));
-      }
-      return null;
-    }
-
-    async function postToSheet(payload) {
-      const opts = {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
-      };
-      try {
-        const res = await fetch(SCRIPT_URL, opts);
-        return await res.json();
-      } catch (e) {
-        await fetch(SCRIPT_URL, { ...opts, mode: "no-cors" });
-        return { status: "unknown" };
-      }
-    }
-
-    async function handleAttendance(action) {
+    async function markAttendance(action) {
       if (isBusy) return;
-      if (empSelect.value === "") {
-        msgBox.innerHTML = "⚠️ कृपया आधी तुमचे नाव निवडा!";
-        return;
-      }
-
-      const emp = EMPLOYEES[parseInt(empSelect.value, 10)];
-      if (!emp || !emp.descriptors || emp.descriptors.length === 0) {
-        msgBox.innerHTML = "❌ या कर्मचाऱ्याचा चेहरा उपलब्ध नाही.";
-        return;
-      }
-
       isBusy = true;
-      setButtons(true);
-      greetingBox.textContent = "";
+      loginBtn.disabled = true;
+      logoutBtn.disabled = true;
+      photoPreview.style.display = "none";
+
+      const selectedEmp = EMPLOYEES[employeeSelect.value];
+      let stream = null;
 
       try {
-        if (!cameraStream) {
-          await startCamera();
-        }
-        msgBox.innerHTML = "📷 चेहरा तपासत आहे... कृपया कॅमेऱ्यासमोर सरळ पहा.";
+        statusBox.innerHTML = "📷 कॅमेरा सुरू होत आहे... कृपया कॅमेऱ्यासमोर पहा.";
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        video.srcObject = stream;
+        video.style.display = "block";
 
-        const descriptor = await detectFace();
-        if (!descriptor) {
-          throw new Error("चेहरा सापडला नाही. प्रकाशात समोर पाहून पुन्हा प्रयत्न करा.");
-        }
+        await new Promise((r) => setTimeout(r, 1500));
 
-        let distance = Infinity;
-        for (const d of emp.descriptors) {
-          distance = Math.min(distance, faceapi.euclideanDistance(descriptor, d));
-        }
-        if (distance > MATCH_THRESHOLD) {
-          throw new Error("चेहरा जुळला नाही! निवडलेले नाव आणि कॅमेऱ्यातील व्यक्ती वेगळी आहे.");
-        }
+        canvas.width = video.videoWidth || 480;
+        canvas.height = video.videoHeight || 360;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-        const confidence = Math.max(0, Math.round((1 - distance) * 100)) + "%";
-        msgBox.innerHTML = `✅ चेहरा जुळला (${confidence}). Google Sheet मध्ये सेव्ह करत आहे...`;
-
-        canvas.width = video.videoWidth || 320;
-        canvas.height = video.videoHeight || 240;
-        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
         const photoBase64 = canvas.toDataURL("image/jpeg", 0.6);
+        photoPreview.src = photoBase64;
+        photoPreview.style.display = "block";
+
+        stream.getTracks().forEach((t) => t.stop());
+        video.style.display = "none";
+
+        statusBox.innerHTML = `📍 ${selectedEmp.empName} (${selectedEmp.empId}) — डेटा Google Sheet मध्ये पाठवत आहे...`;
 
         const loc = await getLocation();
-        const nowStr = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 
-        const result = await postToSheet({
-          action: action,
-          empId: emp.empId,
-          empName: emp.name,
-          confidence: confidence,
-          latitude: loc.latitude,
-          longitude: loc.longitude,
-          photo: photoBase64
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: action,
+            empId: selectedEmp.empId,
+            empName: selectedEmp.empName,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            photo: photoBase64
+          })
         });
 
-        if (result && result.status === "error") {
-          throw new Error(emp.name + ": " + result.message);
-        }
-
-        greetingBox.textContent = getGreeting(emp.name, action);
-        msgBox.innerHTML = `🎉 ${emp.name} — ${action} पूर्ण! (Match: ${confidence})<br>Location: ${
+        statusBox.innerHTML = `🎉 ${selectedEmp.empName} — ${action} यशस्वी!<br>Location: ${
           loc.latitude ? loc.latitude.toFixed(5) + ", " + loc.longitude.toFixed(5) : "Location Blocked/Unavailable"
         }`;
-
-        if (action === "LOGIN") {
-          clockinDateBox.textContent = `Clock In: ${nowStr}`;
-        } else {
-          clockoutDateBox.textContent = `Clock Out: ${nowStr}`;
-        }
       } catch (err) {
-        msgBox.innerHTML = "❌ " + err.message;
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        video.style.display = "none";
+        statusBox.innerHTML = "❌ एरर: " + err.message;
       } finally {
-        setButtons(false);
+        loginBtn.disabled = false;
+        logoutBtn.disabled = false;
         isBusy = false;
       }
     }
-
-    clockInBtn.addEventListener("click", () => handleAttendance("LOGIN"));
-    clockOutBtn.addEventListener("click", () => handleAttendance("LOGOUT"));
-    window.addEventListener("load", init);
   </script>
 </body>
 </html>
